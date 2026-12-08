@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 
-import argparse
 import json
 import sys
+from types import SimpleNamespace
+
 import singer
+import singer.utils
 
 from tap_taboola.client import generate_token, verify_account_access
 from tap_taboola.streams import STREAMS
@@ -131,22 +133,23 @@ def do_sync(args):
 
 
 def main_impl():
-    parser = argparse.ArgumentParser()
-
-    parser.add_argument(
-        '-c', '--config', help='Config file', required=True)
-    parser.add_argument(
-        '-s', '--state', help='State file')
-    parser.add_argument('-d', '--discover', help='Discovery mode', action='store_true')
-    parser.add_argument( "--catalog", help="catalog mode")
-    args = parser.parse_args()
+    # singer.utils.parse_args is the standard Singer CLI parser. It accepts
+    # both --catalog and the deprecated --properties, so runners that pass
+    # both flags work. This tap only uses --catalog; --properties is ignored.
+    # Required config keys are validated in load_config(), so none are passed here.
+    args = singer.utils.parse_args([])
 
     try:
-
         if args.discover:
             do_discover()
         elif args.catalog:
-            do_sync(args)
+            # do_sync() loads config/state/catalog from file paths, so hand it
+            # the original paths rather than the objects parse_args built.
+            do_sync(SimpleNamespace(
+                config=args.config_path,
+                state=getattr(args, "state_path", None),
+                catalog=args.catalog_path,
+            ))
     except RuntimeError:
         LOGGER.fatal("Run failed.")
         exit(1)
