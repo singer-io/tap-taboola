@@ -568,6 +568,35 @@ class MainImplIntegrationTest(TaboolaBaseTest, unittest.TestCase):
         self.assertIn('campaign_performance', record_streams)
 
     # ------------------------------------------------------------------
+    # Runner passes both --properties and --catalog (regression)
+    # ------------------------------------------------------------------
+
+    @patch("tap_taboola.streams.singer.write_state")
+    @patch("tap_taboola.streams.singer.write_record")
+    @patch("tap_taboola.streams.singer.write_schema")
+    @patch("tap_taboola.streams.request")
+    @patch("tap_taboola.client.request")
+    @patch("tap_taboola.generate_token", return_value="mock-token")
+    def test_main_impl_sync_with_properties_and_catalog(
+        self, mock_gen_token, mock_init_request, mock_stream_request,
+        mock_write_schema, mock_write_record, mock_write_state,
+    ):
+        """--properties alongside --catalog is accepted; the catalog is used."""
+        mock_init_request.side_effect = self._mock_request()
+        mock_stream_request.side_effect = self._mock_request()
+
+        with patch('sys.argv', ['tap-taboola',
+                                '--config', self.config_path,
+                                '--properties', self.catalog_path,
+                                '--catalog', self.catalog_path,
+                                '--state', self.state_path]):
+            taboola.main_impl()
+
+        record_streams = {c[0][0] for c in mock_write_record.call_args_list}
+        self.assertIn('campaigns', record_streams)
+        self.assertIn('campaign_performance', record_streams)
+
+    # ------------------------------------------------------------------
     # Sync via CLI short args: -c, -s
     # ------------------------------------------------------------------
 
